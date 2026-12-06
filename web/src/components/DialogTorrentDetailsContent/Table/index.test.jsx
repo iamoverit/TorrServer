@@ -33,9 +33,12 @@ jest.mock('./style', () => ({
 let container
 let openWindow
 const files = [{ id: 17, path: 'Sample.mp4', length: 100 }]
-const render = (playableFileList = files) =>
+const render = (playableFileList = files, onCacheFile = jest.fn()) =>
   act(() => {
-    ReactDOM.render(<Table hash='sample-hash' playableFileList={playableFileList} viewedFileList={[]} />, container)
+    ReactDOM.render(
+      <Table hash='sample-hash' playableFileList={playableFileList} viewedFileList={[]} onCacheFile={onCacheFile} />,
+      container,
+    )
   })
 const layout = name => container.querySelector(`[data-layout="${name}"]`)
 const button = (root, text) => Array.from(root.querySelectorAll('button')).find(el => el.textContent === text)
@@ -69,7 +72,8 @@ test.each(['desktop', 'mobile'])(
   '%s MP4 uses the shared player, closes inline and preserves direct/copy/external actions',
   name => {
     localStorage.setItem('isVlcUsed', 'true')
-    render()
+    const cacheFile = jest.fn()
+    render(files, cacheFile)
     const root = layout(name)
     const play = button(root, 'Play')
     expect(play).toBeDefined()
@@ -90,6 +94,8 @@ test.each(['desktop', 'mobile'])(
     expect(button(root, 'OpenLink')).toBeDefined()
     click(button(root, 'Preload'))
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('index=17&preload'))
+    click(button(root, 'CacheTorrent.button'))
+    expect(cacheFile).toHaveBeenCalledWith(17)
   },
 )
 

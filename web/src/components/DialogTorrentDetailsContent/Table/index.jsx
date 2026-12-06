@@ -30,12 +30,17 @@ ptt.addHandler('season', /сезон[- |. ](\d{1,3})|(\d{1,3})[- |. ]сезон/
 })
 
 const Table = memo(
-  ({ playableFileList, viewedFileList, selectedSeason, seasonAmount, hash }) => {
+  ({ playableFileList, viewedFileList, selectedSeason, seasonAmount, hash, onCacheFile, cacheBusy }) => {
     const { t } = useTranslation()
     const [unsupportedPlayers, setUnsupportedPlayers] = useState({})
     const gstRuntime = useGStreamerRuntime()
     const mediaBase = useExternalMediaBase()
     const preloadBuffer = fileId => fetch(`${streamHost()}?link=${hash}&index=${fileId}&preload`)
+    const renderCacheButton = id => (
+      <Button onClick={() => onCacheFile(id)} disabled={cacheBusy} variant='outlined' color='primary' size='small'>
+        {t('CacheTorrent.button')}
+      </Button>
+    )
     const getFileLink = (path, id) =>
       `${streamHost()}/${encodeURIComponent(path.split('\\').pop().split('/').pop())}?link=${hash}&index=${id}&play`
     const getPlayer = (path, id) => {
@@ -111,6 +116,7 @@ const Table = memo(
                         <Button onClick={() => preloadBuffer(id)} variant='outlined' color='primary' size='small'>
                           {t('Preload')}
                         </Button>
+                        {renderCacheButton(id)}
                         {isApple && isInfuseUsed && (
                           <a style={{ textDecoration: 'none' }} href={infuseLink}>
                             <Button style={{ width: '100%' }} variant='outlined' color='primary' size='small'>
@@ -230,6 +236,7 @@ const Table = memo(
                     <Button onClick={() => preloadBuffer(id)} variant='outlined' color='primary' size='small'>
                       {t('Preload')}
                     </Button>
+                    {renderCacheButton(id)}
 
                     {isApple && isInfuseUsed && (
                       <a style={{ textDecoration: 'none' }} href={infuseLink}>

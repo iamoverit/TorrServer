@@ -31,6 +31,26 @@
   "Buffer": "Preload Buffer / Cache",
   "BufferNote": "Set Preload Cache Before Play > 32 MB in settings to change preload size",
   "Cache": "Cache",
+  "CacheTorrent": {
+    "button": "Cache to disk",
+    "clear": "Clear cache",
+    "confirmClear": "Clear this torrent’s disk cache?",
+    "clearError": "Could not clear this torrent’s disk cache",
+    "cleared": "Disk cache cleared",
+    "running": "Caching to disk…",
+    "progress": "Disk cache progress",
+    "cachedSize": "{{size}} cached on disk",
+    "error": "Could not start caching this torrent",
+    "requested": "Cache request accepted",
+    "jobError": "Disk caching failed. {{message}}"
+  },
+  "ManualCacheSettings": {
+    "title": "Manual disk cache",
+    "size": "Size limit ({{unit}})",
+    "invalidSize": "Enter a size greater than zero",
+    "path": "Cache folder on the server",
+    "pathHint": "Leave blank to use the manual-cache folder in the TorrServer data directory."
+  },
   "Cancel": "Cancel",
   "Category": "Category",
   "Clear": "Clear",

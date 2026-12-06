@@ -105,6 +105,22 @@ export const CacheSection = styled.section`
   `}
 `
 
+export const ManualCacheSection = styled.div`
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+
+  .manual-cache-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    > button {
+      flex: 1 1 auto;
+    }
+  }
+`
+
 export const TorrentFilesSection = styled.section`
   ${({
     theme: {

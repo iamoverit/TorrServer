@@ -74,7 +74,7 @@ export const TreeRow = styled.div`
   .tree-actions {
     flex: none;
     display: flex;
-    width: 68px;
+    width: 102px;
     margin-left: 4px;
   }
 

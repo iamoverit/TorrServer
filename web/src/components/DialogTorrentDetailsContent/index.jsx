@@ -1,13 +1,14 @@
 import { NoImageIcon } from 'icons'
 import { humanizeSize, removeRedundantCharacters } from 'utils/Utils'
-import { useEffect, useState } from 'react'
-import { Button, ButtonGroup } from '@material-ui/core'
+import { useCallback, useEffect, useState } from 'react'
+import { Button, ButtonGroup, Dialog, DialogActions, DialogTitle, LinearProgress, Typography } from '@material-ui/core'
 import ptt from 'parse-torrent-title'
 import axios from 'axios'
-import { viewedHost } from 'utils/Hosts'
+import { cacheHost, viewedHost } from 'utils/Hosts'
 import { GETTING_INFO, IN_DB } from 'torrentStates'
 import CircularProgress from '@material-ui/core/CircularProgress'
 import { useTranslation } from 'react-i18next'
+import { useMutation } from 'react-query'
 
 import { useUpdateCache, useGetSettings } from './customHooks'
 import DialogHeader from './DialogHeader'
@@ -25,6 +26,7 @@ import {
   LoadingProgress,
   SectionHeader,
   CacheSection,
+  ManualCacheSection,
   TorrentFilesSection,
   Divider,
 } from './style'
@@ -47,6 +49,7 @@ export default function DialogTorrentDetailsContent({ closeDialog, torrent }) {
   const [seasonAmount, setSeasonAmount] = useState(null)
   const [selectedSeason, setSelectedSeason] = useState()
   const [filesView, setFilesView] = useState('playlist') // 'playlist' | 'all'
+  const [isClearCacheOpen, setIsClearCacheOpen] = useState(false)
   const [isSnakeDebugMode] = useState(JSON.parse(localStorage.getItem('isSnakeDebugMode')) || false)
 
   const {
@@ -64,8 +67,28 @@ export default function DialogTorrentDetailsContent({ closeDialog, torrent }) {
 
   const cache = useUpdateCache(hash)
   const settings = useGetSettings(cache)
+  const {
+    mutate: requestManualCache,
+    isLoading: cacheRequestPending,
+    isSuccess: cacheRequestSucceeded,
+    variables: cacheRequest,
+    error: cacheRequestError,
+  } = useMutation(request => axios.post(cacheHost(), { hash, ...request }))
+  const cacheFile = useCallback(index => requestManualCache({ action: 'preload', index }), [requestManualCache])
+  const closeClearCache = () => setIsClearCacheOpen(false)
+  const isClearRequest = cacheRequest?.action === 'clear'
 
-  const { Capacity, PiecesCount, PiecesLength, Filled } = cache
+  const { Capacity, PiecesCount, PiecesLength, Filled, ManualCache } = cache
+  const {
+    Running: cacheRunning,
+    Target: cacheTarget = 0,
+    Loaded: cacheLoaded = 0,
+    Cached: cachedBytes = 0,
+    Error: diskCacheError,
+  } = ManualCache || {}
+  const formatCacheSize = size => humanizeSize(size) || `0 ${t('B')}`
+  const cacheBusy = cacheRequestPending || cacheRunning
+  const cacheProgressLabel = `${formatCacheSize(cacheLoaded)} / ${formatCacheSize(cacheTarget)}`
 
   useEffect(() => {
     if (playableFileList && seasonAmount === null) {
@@ -225,6 +248,60 @@ export default function DialogTorrentDetailsContent({ closeDialog, torrent }) {
               >
                 {t('DetailedCacheView.button')}
               </Button>
+
+              <ManualCacheSection>
+                <div className='manual-cache-actions'>
+                  <Button
+                    variant='contained'
+                    color='primary'
+                    size='large'
+                    disabled={cacheBusy}
+                    onClick={() => requestManualCache({ action: 'preload' })}
+                  >
+                    {t(cacheRunning ? 'CacheTorrent.running' : 'CacheTorrent.button')}
+                  </Button>
+                  <Button
+                    variant='outlined'
+                    color='secondary'
+                    size='large'
+                    disabled={cacheRequestPending}
+                    onClick={() => setIsClearCacheOpen(true)}
+                  >
+                    {t('CacheTorrent.clear')}
+                  </Button>
+                </div>
+                {cacheTarget > 0 && (
+                  <div>
+                    <LinearProgress
+                      variant='determinate'
+                      value={Math.min(100, (cacheLoaded / cacheTarget) * 100)}
+                      aria-label={t('CacheTorrent.progress')}
+                      aria-valuetext={cacheProgressLabel}
+                    />
+                    <Typography>{cacheProgressLabel}</Typography>
+                  </div>
+                )}
+                {cachedBytes > 0 && (
+                  <Typography>{t('CacheTorrent.cachedSize', { size: formatCacheSize(cachedBytes) })}</Typography>
+                )}
+                {cacheRequestError && (
+                  <Typography color='error' role='alert'>
+                    {t(isClearRequest ? 'CacheTorrent.clearError' : 'CacheTorrent.error')}
+                    {cacheRequestError.response?.data?.error && ` (${cacheRequestError.response.data.error})`}
+                  </Typography>
+                )}
+                {!cacheRequestError && diskCacheError && (
+                  <Typography color='error' role='alert'>
+                    {t('CacheTorrent.jobError', { message: diskCacheError })}
+                  </Typography>
+                )}
+                {cacheRequestSucceeded && isClearRequest && (
+                  <Typography role='status'>{t('CacheTorrent.cleared')}</Typography>
+                )}
+                {cacheRequestSucceeded && !isClearRequest && !cacheRunning && !cacheTarget && !diskCacheError && (
+                  <Typography role='status'>{t('CacheTorrent.requested')}</Typography>
+                )}
+              </ManualCacheSection>
             </CacheSection>
 
             <TorrentFilesSection>
@@ -243,7 +320,7 @@ export default function DialogTorrentDetailsContent({ closeDialog, torrent }) {
               </ButtonGroup>
 
               {filesView === 'all' ? (
-                <AllFiles files={torrentFileList} hash={hash} />
+                <AllFiles files={torrentFileList} hash={hash} onCacheFile={cacheFile} cacheBusy={cacheBusy} />
               ) : (
                 <>
                   {seasonAmount?.length > 1 && (
@@ -273,6 +350,8 @@ export default function DialogTorrentDetailsContent({ closeDialog, torrent }) {
                     viewedFileList={viewedFileList}
                     selectedSeason={selectedSeason}
                     seasonAmount={seasonAmount}
+                    onCacheFile={cacheFile}
+                    cacheBusy={cacheBusy}
                   />
                 </>
               )}
@@ -280,6 +359,24 @@ export default function DialogTorrentDetailsContent({ closeDialog, torrent }) {
           </DialogContentGrid>
         )}
       </div>
+      <Dialog open={isClearCacheOpen} onClose={closeClearCache} aria-labelledby={`clear-manual-cache-title-${hash}`}>
+        <DialogTitle id={`clear-manual-cache-title-${hash}`}>{t('CacheTorrent.confirmClear')}</DialogTitle>
+        <DialogActions>
+          <Button variant='outlined' color='secondary' onClick={closeClearCache} autoFocus>
+            {t('Cancel')}
+          </Button>
+          <Button
+            variant='contained'
+            color='secondary'
+            onClick={() => {
+              closeClearCache()
+              requestManualCache({ action: 'clear' })
+            }}
+          >
+            {t('OK')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   )
 }

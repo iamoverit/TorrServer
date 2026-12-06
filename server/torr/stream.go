@@ -87,23 +87,13 @@ func (t *Torrent) Stream(fileID int, req *http.Request, resp http.ResponseWriter
 		http.Error(resp, err.Error(), http.StatusForbidden)
 		return err
 	}
-	// Create reader with context for timeout
-	reader := t.NewReader(file)
-	if reader == nil {
-		// NewReader returns nil only for a torrent closed after the GotInfo check above
-		err := errors.New("cannot create torrent reader")
+	// A read waiting on peers must end when the HTTP connection closes.
+	reader, err := t.newHTTPStreamReader(req.Context(), file, sets.BTsets.ResponsiveMode)
+	if err != nil {
 		http.Error(resp, err.Error(), http.StatusServiceUnavailable)
 		return err
 	}
-	// Ensure reader is always closed
-	defer t.CloseReader(reader)
-	// A read waiting for data must end when the client goes away (players drop the
-	// connection on every seek), otherwise the reader outlives the request
-	reader.SetContext(req.Context())
-
-	if sets.BTsets.ResponsiveMode {
-		reader.SetResponsive()
-	}
+	defer reader.Close()
 	// Log connection
 	host, port, clerr := net.SplitHostPort(req.RemoteAddr)
 

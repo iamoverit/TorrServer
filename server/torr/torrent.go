@@ -328,11 +328,12 @@ func (t *Torrent) Length() int64 {
 }
 
 func (t *Torrent) NewReader(file *torrent.File) *torrstor.Reader {
-	if t.Stat == state.TorrentClosed {
+	t.muTorrent.Lock()
+	defer t.muTorrent.Unlock()
+	if t.Stat == state.TorrentClosed || t.Torrent != file.Torrent() || t.cache == nil {
 		return nil
 	}
-	reader := t.cache.NewReader(file)
-	return reader
+	return t.cache.NewReader(file)
 }
 
 func (t *Torrent) CloseReader(reader *torrstor.Reader) {

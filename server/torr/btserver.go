@@ -27,6 +27,7 @@ type BTServer struct {
 	client *torrent.Client
 
 	storage *torrstor.Storage
+	manual  manualCacheService
 
 	torrents map[metainfo.Hash]*Torrent
 
@@ -68,6 +69,10 @@ func (bt *BTServer) Connect() error {
 	var err error
 	bt.configure()
 	bt.client, err = torrent.NewClient(bt.config)
+	if err == nil {
+		bt.manual.close()
+		bt.manual.configure(settings.BTsets)
+	}
 	bt.torrents = make(map[metainfo.Hash]*Torrent)
 	InitApiHelper(bt)
 
@@ -77,6 +82,7 @@ func (bt *BTServer) Connect() error {
 func (bt *BTServer) Disconnect() {
 	bt.mu.Lock()
 	defer bt.mu.Unlock()
+	bt.manual.close()
 	if bt.client != nil {
 		bt.client.Close()
 		bt.client = nil

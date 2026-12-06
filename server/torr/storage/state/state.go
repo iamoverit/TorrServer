@@ -13,6 +13,15 @@ type CacheState struct {
 	Torrent      *state.TorrentStatus
 	Pieces       map[int]ItemState
 	Readers      []*ReaderState
+	ManualCache  *ManualCacheStatus `json:"ManualCache,omitempty"`
+}
+
+type ManualCacheStatus struct {
+	Running bool   `json:"Running"`
+	Cached  int64  `json:"Cached"`
+	Loaded  int64  `json:"Loaded"`
+	Target  int64  `json:"Target"`
+	Error   string `json:"Error,omitempty"`
 }
 
 type ItemState struct {

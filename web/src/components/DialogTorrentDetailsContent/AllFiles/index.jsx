@@ -7,6 +7,7 @@ import FolderIcon from '@material-ui/icons/Folder'
 import FolderOpenIcon from '@material-ui/icons/FolderOpen'
 import GetAppIcon from '@material-ui/icons/GetApp'
 import InsertDriveFileOutlinedIcon from '@material-ui/icons/InsertDriveFileOutlined'
+import SaveOutlinedIcon from '@material-ui/icons/SaveOutlined'
 import CopyToClipboard from 'react-copy-to-clipboard'
 import { useTranslation } from 'react-i18next'
 import { streamHost } from 'utils/Hosts'
@@ -78,7 +79,7 @@ const flattenTree = (node, depth, isOpen, out = []) => {
   return out
 }
 
-const AllFiles = memo(({ files, hash }) => {
+const AllFiles = memo(({ files, hash, onCacheFile, cacheBusy }) => {
   const { t } = useTranslation()
   // user choices: { [dirPath]: boolean }, everything else is opened/closed by default rules
   const [overrides, setOverrides] = useState({})
@@ -103,6 +104,7 @@ const AllFiles = memo(({ files, hash }) => {
   }
 
   const copyTitle = `${t('CopyName')} / ${t('CopyPath')}`
+  const cacheTitle = t('CacheTorrent.button')
   const renderCopyButton = (name, path) => (
     <IconButton size='small' title={copyTitle} aria-label={copyTitle} onClick={e => openMenu(e, name, path)}>
       <FileCopyOutlinedIcon />
@@ -180,6 +182,17 @@ const AllFiles = memo(({ files, hash }) => {
               <span className='tree-size'>{formatSize(file.size)}</span>
               <span className='tree-actions'>
                 <span className='tree-action'>{renderCopyButton(file.name, file.path)}</span>
+                <span className='tree-action'>
+                  <IconButton
+                    size='small'
+                    title={cacheTitle}
+                    aria-label={cacheTitle}
+                    disabled={cacheBusy}
+                    onClick={() => onCacheFile(file.id)}
+                  >
+                    <SaveOutlinedIcon />
+                  </IconButton>
+                </span>
                 <span className='tree-action'>
                   <IconButton
                     component='a'
